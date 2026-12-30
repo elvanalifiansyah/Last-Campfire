@@ -1,65 +1,67 @@
 # 🔥 Last Campfire
 
+🌐 **Language:** **English** | [Bahasa Indonesia](README.id.md)
+
 ![Version](https://img.shields.io/badge/version-1.4.0-orange)
 ![Players](https://img.shields.io/badge/players-2--4%20Pass--and--Play-blue)
 ![Tech](https://img.shields.io/badge/stack-Vanilla%20JS%20%7C%20Vite-yellow)
 ![Offline](https://img.shields.io/badge/mode-100%25%20Offline--First-brightgreen)
 
-**Last Campfire** adalah *digital board game* bertahan hidup semi-kooperatif bertema hutan boreal 16-bit untuk **2–4 pemain** (*pass-and-play* di satu perangkat).
+**Last Campfire** is a 16-bit semi-cooperative boreal survival digital board game for **2–4 players** (*pass-and-play* on a single device).
 
-> *Pesawat kecilmu jatuh di hutan utara yang membeku. Bekerja samalah mengisi Api Unggun agar helikopter penyelamat datang—tetapi pastikan kamu menyumbang panas (Fuel) paling banyak dan sempat kembali ke tengah, karena kursi helikopter selalu kurang 1 dari jumlah penyintas yang masih hidup.*
-
----
-
-## ✨ Fitur Utama
-
-* **Semi-Kooperatif & Social Deduction (*Hidden Identity*):** Di mode bawaan **Acak Rahasia**, pemain cukup menyetor nama—keempat peran unik (*Ranger, Cook, Builder, Trickster*) dibagikan acak tanpa kembar dan disamarkan sebagai *Mystery Survivor* hingga kemampuan khasnya terpicu (*Dynamic Auto-Reveal*) atau dibuka sukarela.
-* **20 Spesies Nyata Hutan Boreal & *Field Guide*:** Setiap petak Kayu dan Pangan memunculkan *Discovery Info Card* berisi nama umum, nama Latin binomial, dan fakta botani/ekologi asli (10 jenis kayu + 10 jenis pangan, termasuk 4 item spesial langka). Setiap spesies memiliki kombinasi efek langsung dan efek tunda yang realistis, serta tercatat otomatis di **Buku Lapangan (0/20)**.
-* **Manajemen Ransum & Pembakaran Taktis:**
-  * Target pemanggilan helikopter dan *Rescue Point* dihitung berdasarkan **nilai panas (`Fuel`)**, bukan sekadar jumlah batang kayu.
-  * Kayu basah seperti *Poplar Gemetar* (`0 Fuel`) berfungsi sebagai bahan *Shelter* atau dapat dikeringkan semalam di Api Unggun/*Shelter* (`DRY`).
-  * Pemain dapat memilih sendiri **Jatah Malam Ini** (termasuk opsi **Puasa / Simpan Ransum** `-1 HP` untuk menyimpan item penting seperti *Arctic Char* menghadapi malam badai).
-* **Badai 2 Gelombang & Anti-*Softlock*:** Badai salju menyusutkan papan 7×7 sebanyak dua kali (Akhir Ronde 4 menjadi 5×5 dan Akhir Ronde 8 menjadi 3×3), lalu mereda sambil menumbangkan suplai badai (*Storm Debris*) agar sumber daya tidak pernah buntu.
-* **Peran Asimetris *Winter Spirit*:** Pemain yang gugur (0 HP) tidak tersingkir—mereka bangkit sebagai **Winter Spirit** yang menaruh *Spirit Wolf* atau *Snowdrift* tiap malam, dengan syarat menang tersendiri jika berhasil membuat **0 penyintas dievakuasi**.
-* **Visual Pixel Art 16-Bit & Atmosfer Dinamis:** Dilengkapi tileset 16-bit, potret & sprite berdiri transparan, pendar cahaya api unggun + partikel bara dinamis, efek salju/badai di `<canvas>`, audio prosedural (Web Audio API), dukungan **Bahasa Indonesia & Inggris**, serta tata letak responsif (*sticky bottom dock* untuk HP/Android).
+> *Your small plane went down in a frozen northern forest. Work together to feed the signal fire and summon the rescue helicopter—but make sure you contribute the most heat (Fuel) and make it back to the center, because there is always one fewer seat than living survivors.*
 
 ---
 
-## 🏆 3 Jalur Kemenangan
+## ✨ Key Features
 
-1. **Evakuasi Helikopter (Utama):** Setor kayu bakar di petak Api Unggun tengah hingga target **Fuel** tercapai. Helikopter mendarat **2 ronde setelah dipanggil**. Hanya penyintas yang berdiri di petak Api Unggun dengan **Poin tertinggi** yang naik (jumlah kursi = `pemain hidup - 1`, minimal 1).
-2. **Penyintas Terakhir:** Jika seluruh pemain lain gugur dan hanya tersisa 1 penyintas hidup, pemain tersebut langsung menang.
-3. **Kemenangan *Winter Spirit* (*Penguasa Badai*):** Jika permainan berakhir dengan **0 penyintas dievakuasi** (Api Unggun padam di `0` atau helikopter berangkat kosong), maka para *Winter Spirit* menang berdasarkan peringkat *Spirit Points*.
+* **Semi-Cooperative & Social Deduction (*Hidden Identity*):** In the default **Random Hidden** mode, players only enter their names—four unique roles (*Ranger, Cook, Builder, Trickster*) are dealt randomly with no duplicates and disguised as a *Mystery Survivor* until their signature ability triggers (*Dynamic Auto-Reveal*) or is voluntarily revealed.
+* **20 Real Boreal Species & Interactive *Field Guide*:** Revealing or gathering Wood and Food tiles opens a *Discovery Info Card* featuring real common names, binomial Latin names, and authentic botanical/ecological facts (10 woods + 10 foods, including 4 rare special items). Every specimen carries immediate and delayed gameplay trade-offs and is logged in the **Field Guide (0/20)**.
+* **Tactical Fuel & Ration Management:**
+  * Helicopter signal progress and Rescue Points are driven strictly by **heat (`Fuel`) delivered**, not raw log count.
+  * Wet timber like *Quaking Aspen* (`0 Fuel`) serves as shelter-building material or can be dried overnight at the Campfire/Shelter (`DRY`).
+  * Players choose **Tonight's Ration** directly on their turn—including a **Fast (`-1 HP`)** option to save critical items like *Cold-Smoked Arctic Char* for blizzard nights.
+* **2-Wave Blizzard & Anti-Softlock *Storm Debris*:** The blizzard shrinks the 7×7 board twice (End of Round 4 to 5×5, End of Round 8 to 3×3), then calms while blowing in fresh *Storm Debris* so active resources never run completely dry.
+* **Asymmetric *Winter Spirit* Win Condition:** Eliminated players (0 HP) rise as **Winter Spirits**, placing *Spirit Wolves* or *Snowdrifts* each night. Winter Spirits **win** if they prevent all survivors from escaping (0 evacuated).
+* **16-Bit Pixel Art & Dynamic Atmosphere:** Includes a custom 16-bit tileset, portraits & full-body sprites, reactive campfire glow + rising embers, animated canvas snow/blizzard effects, procedural Web Audio SFX, full **English & Indonesian** localization, and a responsive mobile bottom dock ready for Android.
 
 ---
 
-## 🚀 Cara Menjalankan Secara Lokal
+## 🏆 3 Paths to Victory
 
-### 1. Mode Pengembangan (Vite — Disarankan)
+1. **Helicopter Evacuation (Primary):** Deliver firewood to the center Campfire until the **Fuel** target is met. The helicopter lands **2 rounds later**. Only survivors standing on the Campfire tile board, ranked by highest **Points** (seats = `living players - 1`, minimum 1).
+2. **Last Survivor Standing:** If every other player falls to 0 HP, the sole remaining survivor wins immediately.
+3. ***Winter Spirit* Victory (*Lords of the Storm*):** If the game ends with **0 survivors evacuated** (Campfire hits `0` or the helicopter departs empty), the **Winter Spirits win**, ranked by *Spirit Points*.
+
+---
+
+## 🚀 Running Locally
+
+### 1. Development Mode (Vite — Recommended)
 ```bash
 npm install
 npm run dev
 ```
-Aplikasi akan terbuka otomatis di `http://localhost:5173`.
+Opens automatically at `http://localhost:5173`.
 
-### 2. Mode Cepat Tanpa Install Dependensi
+### 2. Zero-Install Quick Mode
 ```bash
 npm start
 ```
-Buka `http://localhost:8080` di browser (menggunakan server Node bawaan tanpa `node_modules`).
+Open `http://localhost:8080` in your browser (uses the built-in Node server with no `node_modules` required).
 
-### 3. Build Produksi
+### 3. Production Build
 ```bash
 npm run build
 npm run preview
 ```
-Hasil build statis siap pakai tersimpan di folder `dist/`.
+Outputs the static production bundle to `dist/`.
 
 ---
 
-## 📱 Repacking ke Android (Capacitor)
+## 📱 Repacking for Android (Capacitor)
 
-Proyek ini sudah dikonfigurasi *offline-first* (`base: "./"` di `vite.config.js`, tanpa CDN/font eksternal) sehingga dapat langsung dibungkus menjadi aplikasi Android (`.apk` / `.aab`):
+The project is built 100% *offline-first* (`base: "./"` in `vite.config.js`, no external CDNs or web fonts) and ready to wrap into an offline Android app (`.apk` / `.aab`):
 
 ```bash
 npm install
@@ -73,47 +75,47 @@ npx cap open android
 
 ---
 
-## 📁 Struktur Proyek
+## 📁 Project Structure
 
 ```text
 last-campfire/
-├── index.html                  # Markup utama & panel Setup/Workspace
-├── package.json                # Skrip npm (dev, build, preview, start)
-├── vite.config.js              # Konfigurasi Vite (siap Android WebView)
+├── index.html                  # Main markup, Setup screen & Game workspace
+├── package.json                # npm scripts (dev, build, preview, start)
+├── vite.config.js              # Vite config (Android WebView ready)
 ├── scripts/
-│   └── dev-server.mjs          # Server lokal Node.js tanpa dependensi
+│   └── dev-server.mjs          # Zero-dependency local Node.js server
 ├── css/
-│   ├── theme.css               # Palet warna 16-bit dark slate & tombol bevel
-│   ├── layout.css              # Layout 3-kolom PC, dock mobile, modal & jurnal
-│   └── board.css               # Papan 7x7, sprite karakter, & aura api unggun
+│   ├── theme.css               # 16-bit dark slate palette & beveled buttons
+│   ├── layout.css              # 3-column PC layout, mobile dock & modals
+│   └── board.css               # 7x7 grid, standing sprites & campfire aura
 ├── js/
-│   ├── config.js               # Parameter keseimbangan & manifest aset
-│   ├── species.js              # Database 20 spesies nyata hutan boreal/taiga
-│   ├── state.js                # Game engine, fase malam, badai & auto-reveal
-│   ├── renderer.js             # Rendering papan, HUD, Discovery Card & Jurnal
-│   ├── i18n.js                 # Lokalisasi penuh Bahasa Indonesia & English
-│   ├── audio.js                # SFX prosedural berbasis Web Audio API
-│   └── main.js                 # Event loop, efek salju/bara, & Dev Lab PC
+│   ├── config.js               # Core balance parameters & asset manifest
+│   ├── species.js              # Database of 20 real boreal/taiga species
+│   ├── state.js                # Game engine, night phase, storm & auto-reveal
+│   ├── renderer.js             # Board, HUD, Discovery Cards & Field Guide UI
+│   ├── i18n.js                 # Full English & Indonesian localization
+│   ├── audio.js                # Procedural SFX via Web Audio API
+│   └── main.js                 # Game loop, snow/ember canvas & PC Dev Lab
 └── public/assets/
-    ├── bg/                     # Latar hutan pinus (PC & HP) + banner cerita
-    ├── tiles/                  # 11 tileset & rintangan 16-bit (.png)
-    ├── characters/             # Potret & sprite berdiri (4 peran, Spirit, Mystery)
-    ├── species/                # 20 ilustrasi spesimen 16-bit (.png)
-    ├── tools/                  # Ikon alat (Axe, Knife, Backpack)
-    └── icons/                  # Ikon HUD, hati penuh/kosong, jam ronde, dadu 1–6
+    ├── bg/                     # Pine forest backdrops (PC & mobile) + banner
+    ├── tiles/                  # 11 custom 16-bit tiles & hazards (.png)
+    ├── characters/             # Portraits & sprites (4 roles, Spirit, Mystery)
+    ├── species/                # 20 bespoke 16-bit specimen sprites (.png)
+    ├── tools/                  # Tool icons (Axe, Knife, Backpack)
+    └── icons/                  # HUD icons, hearts, pocket watch, d6 faces 1–6
 ```
 
 ---
 
-## 🛠️ Teknologi
+## 🛠️ Tech Stack
 
 * **Frontend:** HTML5, CSS3, Vanilla JavaScript (ES Modules)
 * **Build Tool:** Vite 6
-* **Audio & Efek:** HTML5 Canvas 2D & Web Audio API (tanpa dependensi eksternal)
-* **Target Platform:** Browser PC (Desktop) & Android Offline (via Capacitor)
+* **Visuals & Audio:** HTML5 Canvas 2D & Web Audio API (zero runtime dependencies)
+* **Platforms:** Desktop Browser (PC) & Offline Android (via Capacitor)
 
 ---
 
-## 📄 Lisensi
+## 📄 License
 
-Proyek ini dikembangkan untuk tujuan eksplorasi desain *board game* digital dan edukasi ekologi hutan boreal. Silakan sesuaikan lisensi (misalnya MIT License) sebelum dipublikasikan secara terbuka.
+Created as a digital board game and boreal ecology learning project. Feel free to attach your preferred open-source license (such as the MIT License) before publishing.
