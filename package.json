@@ -1,0 +1,16 @@
+{
+  "name": "last-campfire",
+  "version": "1.4.0",
+  "private": true,
+  "type": "module",
+  "description": "Last Campfire \u2014 Semi-cooperative 16-bit survival board game (PC Dev & Android Ready)",
+  "scripts": {
+    "dev": "vite --open",
+    "build": "vite build",
+    "preview": "vite preview --open",
+    "start": "node scripts/dev-server.mjs"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}

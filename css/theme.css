@@ -1,0 +1,215 @@
+:root {
+  /* Core 16-Bit Palette — Dark Slate Steel, Arctic Frost & Signal Fire */
+  --bg-deep: #08111b;
+  --bg-panel: #13212f;
+  --bg-panel-solid: #111e2b;
+  --bg-panel-alt: #182a3b;
+  --bg-recess: #0b1520;
+  --bg-card: #1c3145;
+
+  /* Crisp 16-Bit Bevel Borders */
+  --border-outer: #050a10;
+  --border-subtle: #2e485f;
+  --border-strong: #587c99;
+  --border-frost: #8fb8d6;
+
+  --text-main: #eef6fc;
+  --text-muted: #98b4cb;
+  --text-dim: #66839c;
+
+  /* Semantic Accents */
+  --fire-hot: #f97316;
+  --fire-gold: #fbbf24;
+  --fire-ember: #c2410c;
+  --ice-bright: #38bdf8;
+  --ice-soft: #bae6fd;
+  --danger: #dc2626;
+  --success: #34d399;
+  --steps-green: #4ade80;
+  --wood-accent: #d98a4e;
+
+  /* Crisp Pixel-Style Geometry (Offline-First System Stack) */
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --tile-gap: 5px;
+  --tile-radius: 4px;
+
+  --bevel-panel:
+    0 0 0 2px var(--border-outer),
+    inset 0 2px 0 rgba(164, 210, 240, 0.2),
+    inset 0 -2px 0 rgba(4, 9, 15, 0.72),
+    0 12px 28px rgba(0, 0, 0, 0.62);
+
+  --bevel-inset:
+    inset 0 2px 0 rgba(4, 9, 15, 0.75),
+    inset 0 -1px 0 rgba(164, 210, 240, 0.14);
+
+  --shadow-panel: 0 12px 28px rgba(0, 0, 0, 0.58);
+  --font-display: "Bahnschrift", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Dynamic Fire Glow (updated by JS based on fire fuel 0..10) */
+  --fire-scale: 1;
+  --fire-glow-opacity: 0.65;
+  --fire-aura-size: 42%;
+}
+
+/* Optional Visual Preset: High-Contrast Tabletop */
+body.theme-high-contrast {
+  --bg-deep: #04080d;
+  --bg-panel: #0c1722;
+  --bg-panel-solid: #0a141e;
+  --border-subtle: #4b708f;
+  --border-strong: #87b5d8;
+  --tile-gap: 7px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  min-height: 100%;
+  background: var(--bg-deep);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  line-height: 1.4;
+  overflow-x: hidden;
+  touch-action: manipulation;
+}
+
+button, input, select {
+  font-family: inherit;
+  color: inherit;
+}
+
+/* Tactile 16-Bit Beveled Buttons */
+button {
+  cursor: pointer;
+  border: 2px solid var(--border-strong);
+  background: linear-gradient(180deg, #2b445b 0%, #1c3144 55%, #162738 100%);
+  border-radius: var(--radius-sm);
+  padding: 9px 13px;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 0.88rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.72);
+  box-shadow:
+    0 0 0 1px var(--border-outer),
+    inset 0 2px 0 rgba(196, 228, 250, 0.22),
+    inset 0 -3px 0 rgba(6, 12, 19, 0.75);
+  transition: transform 0.08s ease, filter 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+button:hover:not(:disabled) {
+  filter: brightness(1.14);
+  border-color: var(--border-frost);
+}
+
+button:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 0 0 1px var(--border-outer),
+    inset 0 2px 0 rgba(6, 12, 19, 0.78),
+    inset 0 -1px 0 rgba(196, 228, 250, 0.15);
+}
+
+button:disabled {
+  opacity: 0.36;
+  filter: saturate(0.45);
+  cursor: not-allowed;
+  box-shadow: 0 0 0 1px var(--border-outer), inset 0 2px 4px rgba(0, 0, 0, 0.55);
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #fb923c 0%, #ea580c 58%, #c2410c 100%);
+  border-color: #fdba74;
+  color: #fffaf0;
+  box-shadow:
+    0 0 0 1px var(--border-outer),
+    inset 0 2px 0 rgba(255, 240, 200, 0.42),
+    inset 0 -3px 0 rgba(102, 27, 6, 0.85),
+    0 4px 14px rgba(234, 88, 12, 0.34);
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+  border-color: #fde68a;
+}
+
+.btn-ice {
+  background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 58%, #075985 100%);
+  border-color: #7dd3fc;
+  color: #f0f9ff;
+  box-shadow:
+    0 0 0 1px var(--border-outer),
+    inset 0 2px 0 rgba(224, 242, 254, 0.35),
+    inset 0 -3px 0 rgba(8, 47, 73, 0.85);
+}
+
+.btn-danger {
+  background: linear-gradient(180deg, #ef4444 0%, #b91c1c 58%, #991b1b 100%);
+  border-color: #fca5a5;
+  color: #fef2f2;
+  box-shadow:
+    0 0 0 1px var(--border-outer),
+    inset 0 2px 0 rgba(254, 202, 202, 0.32),
+    inset 0 -3px 0 rgba(69, 10, 10, 0.88);
+}
+
+.btn-ghost {
+  background: linear-gradient(180deg, #1b2d3e 0%, #12202e 100%);
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  color: var(--text-main);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  background: var(--bg-recess);
+  border: 1.5px solid var(--border-subtle);
+  color: var(--ice-soft);
+  box-shadow: var(--bevel-inset);
+}
+
+.badge.points-badge {
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+/* Custom Dark Scrollbar for PC Dev */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: var(--bg-recess);
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--border-strong);
+}
