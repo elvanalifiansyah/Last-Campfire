@@ -1571,3 +1571,140 @@ body.mobile-preview .stat-pill-sub {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
+
+/* =====================================================================
+   v1.4.2 PRIVATE MOVEMENT BREAKDOWN & STOP NOTICES (PC & MOBILE DOCK)
+   ===================================================================== */
+.move-breakdown-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  background: var(--bg-recess);
+  border: 1px solid var(--border-subtle);
+  border-radius: 3px;
+  padding: 4px 7px;
+  color: var(--text-muted);
+}
+
+.mb-formula {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  color: #e2f1fc;
+}
+
+.mb-meta {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.mb-tag {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 2px;
+}
+
+.mb-tag.pos {
+  background: rgba(34, 197, 94, 0.18);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  color: #86efac;
+}
+
+.mb-tag.neg {
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  color: #fca5a5;
+}
+
+.move-notice {
+  font-size: 0.74rem;
+  font-weight: 800;
+  line-height: 1.32;
+  padding: 5px 8px;
+  border-radius: 3px;
+  border: 1.5px solid var(--border-subtle);
+  border-left-width: 3px;
+}
+
+.move-notice.tone-info {
+  background: rgba(14, 116, 144, 0.16);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #bae6fd;
+}
+
+.move-notice.tone-warn {
+  background: rgba(217, 119, 6, 0.18);
+  border-color: rgba(251, 191, 36, 0.55);
+  color: #fef3c7;
+}
+
+.move-notice.tone-danger {
+  background: rgba(185, 28, 28, 0.24);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+.move-notice.tone-good {
+  background: rgba(22, 163, 74, 0.18);
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #bbf7d0;
+}
+
+@media (max-width: 700px) {
+  .move-breakdown-bar {
+    font-size: 0.66rem;
+    padding: 3px 6px;
+  }
+  .mb-tag {
+    font-size: 0.6rem;
+  }
+  .move-notice {
+    font-size: 0.68rem;
+    padding: 4px 6px;
+  }
+}
+
+body.mobile-preview .move-breakdown-bar {
+  font-size: 0.66rem;
+  padding: 3px 6px;
+}
+body.mobile-preview .mb-tag {
+  font-size: 0.6rem;
+}
+body.mobile-preview .move-notice {
+  font-size: 0.68rem;
+  padding: 4px 6px;
+}
+
+/* =====================================================================
+   v1.4.3 MODAL HEADER & TOP-RIGHT CLOSE BUTTON (ZERO-SCROLL MOBILE UX)
+   ===================================================================== */
+.modal-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.modal-close-x {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  line-height: 1;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #253a4e 0%, #162636 100%);
+  border-color: var(--border-strong);
+  color: var(--ice-soft);
+}
+
+.modal-close-x:hover:not(:disabled) {
+  border-color: #fca5a5;
+  color: #fecaca;
+}

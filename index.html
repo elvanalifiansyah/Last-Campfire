@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0d1a26">
-  <title>Last Campfire — Visual Dev Sandbox (v1.4)</title>
+  <title>Last Campfire — Visual Dev Sandbox (v1.4.3)</title>
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/layout.css">
   <link rel="stylesheet" href="css/board.css">
@@ -25,7 +25,7 @@
         <img class="brand-logo" src="assets/icons/fire.png" alt="Campfire">
         <div>
           <div class="brand-title">LAST CAMPFIRE</div>
-          <div class="brand-sub" id="brand-sub">Sandbox Pengembangan Visual & Playtest v1.4</div>
+          <div class="brand-sub" id="brand-sub">Sandbox Pengembangan Visual & Playtest v1.4.3</div>
         </div>
       </div>
 
@@ -96,15 +96,15 @@
 
       <div class="setup-grid">
         <div class="field-group">
-          <label for="setup-count">Jumlah Pemain</label>
+          <label for="setup-count" id="lbl-setup-count">Jumlah Pemain</label>
           <select id="setup-count">
-            <option value="2">2 Pemain</option>
-            <option value="3">3 Pemain</option>
-            <option value="4" selected>4 Pemain</option>
+            <option value="2" id="opt-count-2">2 Pemain</option>
+            <option value="3" id="opt-count-3">3 Pemain</option>
+            <option value="4" id="opt-count-4" selected>4 Pemain</option>
           </select>
         </div>
         <div class="field-group">
-          <label for="setup-difficulty">Tingkat Kesulitan</label>
+          <label for="setup-difficulty" id="lbl-setup-diff">Tingkat Kesulitan</label>
           <select id="setup-difficulty">
             <option value="easy" id="opt-diff-easy">Mudah (Api 8, Target 3 Fuel/pemain)</option>
             <option value="normal" id="opt-diff-normal" selected>Normal (Api 6, Target 4 Fuel/pemain)</option>
@@ -142,7 +142,7 @@
       <aside class="panel roster-column">
         <div class="panel-title">
           <span id="roster-title">Daftar Penyintas</span>
-          <span class="badge">v1.4</span>
+          <span class="badge">v1.4.3</span>
         </div>
         <div class="roster-list" id="roster-list"></div>
       </aside>

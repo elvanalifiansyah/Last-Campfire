@@ -4,7 +4,7 @@
 // =========================================================
 
 export const CONFIG = {
-  VERSION: "1.4.0-hidden-roles",
+  VERSION: "1.4.3-bilingual-ux",
   BOARD_SIZE: 7,
   CAMPFIRE: { r: 3, c: 3 },
 

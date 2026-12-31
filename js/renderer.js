@@ -147,7 +147,7 @@ function renderBoard(engine, devOpts, t, callbacks) {
       if (!tile.removed && (tile.snowdrift || (tile.revealed && tile.kind !== "empty"))) {
         const lbl = document.createElement("div");
         lbl.className = "tile-label";
-        lbl.textContent = tile.snowdrift ? "SNOW" : t.tiles[tile.kind];
+        lbl.textContent = tile.snowdrift ? t.snowTag : t.tiles[tile.kind];
         el.appendChild(lbl);
       }
 
@@ -186,7 +186,7 @@ function renderBoard(engine, devOpts, t, callbacks) {
   }
 }
 
-function renderItemChips(engine, p, items, lang) {
+function renderItemChips(engine, p, items, lang, t) {
   if (!items || items.length === 0) return "";
   return `<div class="bag-items-row">${items.map(it => {
     const sp = SPECIES[it.speciesId];
@@ -196,11 +196,11 @@ function renderItemChips(engine, p, items, lang) {
     const isDried = sp.category === "wood" && Boolean(it.dried && sp.rules.canDryAtWarmth);
     const isSpecial = sp.rarity === "special";
     const isTonightMeal = sp.category === "food" && p.plannedMealUid === it.uid;
-    const mealTag = isTonightMeal ? `<span class="item-tag meal">EAT</span>` : "";
+    const mealTag = isTonightMeal ? `<span class="item-tag meal">${t.eatTag}</span>` : "";
     const statusTag = isDried
-      ? `<span class="item-tag dry">DRY</span>`
+      ? `<span class="item-tag dry">${t.dryTag}</span>`
       : (isDamp
-        ? `<span class="item-tag damp">DAMP</span>`
+        ? `<span class="item-tag damp">${t.dampTag}</span>`
         : (rem != null && rem <= 1 ? `<span class="item-tag warn">${rem}R</span>` : ""));
     const title = `${sp.name[lang]} (${sp.latin}) — +: ${sp.delayedPlus[lang]} | -: ${sp.delayedMinus[lang]}`;
     return `<span class="bag-chip${isSpecial ? " special" : ""}" title="${title}">
@@ -242,7 +242,7 @@ function renderRoster(engine, devOpts, t) {
       <div class="player-card-top">
         <div class="portrait-wrap">
           <img class="player-avatar" src="${!p.alive ? ASSETS.portraits.spirit : (isRolePublic(s, p, devOpts) ? ASSETS.portraits[p.character] : ASSETS.portraits.mystery)}" alt="${p.name}" style="border-color:${p.alive ? p.color : '#38bdf8'}">
-          <span class="role-tag">${!p.alive ? "SPIRIT" : (!s.charactersEnabled ? t.alive : (isRolePublic(s, p, devOpts) ? t.charNames[p.character] : "???"))}</span>
+          <span class="role-tag">${!p.alive ? t.spiritTag : (!s.charactersEnabled ? t.alive : (isRolePublic(s, p, devOpts) ? t.charNames[p.character] : "???"))}</span>
         </div>
         <div style="min-width:0;">
           <div class="player-name">${p.name}</div>
@@ -261,7 +261,7 @@ function renderRoster(engine, devOpts, t) {
         <div class="mini-stat"><img src="${ASSETS.icons.food}" alt="Food"> ${p.foodItems.length}/${CONFIG.LIMITS.maxFood}</div>
         <div class="mini-stat"><img src="${ASSETS.icons.wood}" alt="Wood"> ${p.woodItems.length}/${woodCap}</div>
       </div>
-      ${renderItemChips(engine, p, allBagItems, s.lang)}
+      ${renderItemChips(engine, p, allBagItems, s.lang, t)}
       ` : ""}
     `;
     list.appendChild(card);
@@ -292,6 +292,27 @@ function renderControls(engine, t, callbacks) {
     `;
     document.getElementById("btn-sp-wolf").onclick = () => callbacks.onSpiritMode("wolf");
     document.getElementById("btn-sp-snow").onclick = () => callbacks.onSpiritMode("snowdrift");
+    return;
+  }
+
+  // Seal Active Turn panel while Pass Screen or Night Summary is covering the screen
+  // so hidden identities never leak behind translucent modals or on mobile docks!
+  if (s.phase === "pass" || s.phase === "nightSummary") {
+    const maskRole = s.hiddenRoles && s.charactersEnabled && !p.roleRevealed;
+    const avatarSrc = maskRole ? ASSETS.portraits.mystery : (s.charactersEnabled ? ASSETS.portraits[p.character] : ASSETS.portraits.mystery);
+    const waitingText = s.phase === "pass" ? t.passTitle(p.name) : t.nightTitle(s.round);
+    box.innerHTML = `
+      <div class="turn-who">
+        <img src="${avatarSrc}" style="border-color:${p.color}" alt="${p.name}">
+        <div style="min-width:0;flex:1;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-weight:800;font-size:1rem;">${p.name}</span>
+            ${maskRole ? `<span class="identity-pill secret">${t.hiddenRoleTag}</span>` : ""}
+          </div>
+          <div class="turn-desc">${waitingText}</div>
+        </div>
+      </div>
+    `;
     return;
   }
 
@@ -375,7 +396,7 @@ function renderControls(engine, t, callbacks) {
 
     <div class="dice-row">
       <div class="dice-badge">
-        <div class="dice-cube${s.diceValue ? " rolled" : ""}" title="${s.diceValue ? `Roll: ${s.diceValue}` : t.rollDice}">
+        <div class="dice-cube${s.diceValue ? " rolled" : ""}" title="${s.diceValue ? t.rollTooltip(s.diceValue) : t.rollDice}">
           <img src="${s.diceValue ? ASSETS.icons.diceFaces[s.diceValue] : ASSETS.icons.dice}" alt="${s.diceValue ?? "d6"}">
         </div>
         <span>${s.phase === "turn" ? t.stepsLeft(s.stepsLeft) : t.rollDice}</span>
@@ -384,19 +405,71 @@ function renderControls(engine, t, callbacks) {
     </div>
 
     ${(() => {
-      const maxPts = s.diceValue ? Math.max(s.stepsLeft, s.diceValue + (engine.hasAbility(p, "ranger") ? 1 : 0)) : 6;
+      const baseMax = s.turnRollBreakdown ? s.turnRollBreakdown.total : 6;
+      const maxPts = s.phase === "turn" ? Math.max(1, s.stepsLeft, baseMax) : 6;
       const segs = Array.from({ length: maxPts }, (_, i) =>
         `<span class="step-seg${s.phase === "turn" && i < s.stepsLeft ? " filled" : ""}"></span>`
       ).join("");
       return `<div class="steps-bar" title="${s.stepsLeft}/${maxPts}">${segs}</div>`;
     })()}
 
+    ${(() => {
+      const formatWoodNames = ids => ids.map(id => SPECIES[id]?.name?.[s.lang]?.split(" ")[0] || id).join(", ");
+
+      if (s.phase === "roll") {
+        const pv = engine.getUpcomingRollPreview(p);
+        const tags = [];
+        if (pv.rangerBonus) tags.push(`<span class="mb-tag pos">${t.moveModRanger}</span>`);
+        if (pv.rangerBonus && pv.rawCarryPenalty > 0) {
+          tags.push(`<span class="mb-tag pos">${t.moveModRangerImmune(formatWoodNames(pv.heavyWoodIds))}</span>`);
+        }
+        if (pv.foodMod > 0) tags.push(`<span class="mb-tag pos">${t.moveModFoodPlus(pv.foodMod)}</span>`);
+        if (pv.foodMod < 0) tags.push(`<span class="mb-tag neg">${t.moveModFoodMinus(pv.foodMod)}</span>`);
+        if (pv.carryPenalty > 0) {
+          tags.push(`<span class="mb-tag neg">${t.moveModCarry(pv.carryPenalty, formatWoodNames(pv.heavyWoodIds))}</span>`);
+        }
+        if (tags.length === 0) {
+          return `<div class="move-breakdown-bar"><span class="mb-meta">${t.moveCostShort}</span></div>`;
+        }
+        return `<div class="move-breakdown-bar">
+          <span class="mb-meta">${t.movePreviewPrefix}</span>
+          ${tags.join("")}
+        </div>`;
+      }
+
+      if (s.phase === "turn" && s.turnRollBreakdown) {
+        const b = s.turnRollBreakdown;
+        const parts = [`${b.raw}`];
+        if (b.rangerBonus) parts.push(t.moveModRanger);
+        if (b.foodMod > 0) parts.push(t.moveModFoodPlus(b.foodMod));
+        if (b.foodMod < 0) parts.push(t.moveModFoodMinus(b.foodMod));
+        if (b.carryPenalty > 0) parts.push(t.moveModCarry(b.carryPenalty, formatWoodNames(b.heavyWoodIds)));
+        const immuneTag = (b.rangerBonus && b.rawCarryPenalty > 0)
+          ? `<span class="mb-tag pos">${t.moveModRangerImmune(formatWoodNames(b.heavyWoodIds))}</span>`
+          : "";
+        const hasMod = b.rangerBonus || b.foodMod !== 0 || b.carryPenalty > 0;
+        const formulaHtml = hasMod
+          ? `<span class="mb-formula">${t.moveRollFormula(parts.join(" "), b.total)}</span>`
+          : `<span class="mb-meta">${t.moveCostShort}</span>`;
+        return `<div class="move-breakdown-bar">
+          ${formulaHtml}
+          ${immuneTag}
+          ${hasMod ? `<span class="mb-meta">• ${t.moveCostShort}</span>` : ""}
+        </div>`;
+      }
+      return "";
+    })()}
+
+    ${s.phase === "turn" && s.turnMoveNotice ? `
+      <div class="move-notice tone-${s.turnMoveNotice.tone}">${s.turnMoveNotice.msg}</div>
+    ` : ""}
+
     ${deliverHtml}
 
     <div class="action-grid">
       <button id="btn-gather" ${engine.canGather() ? "" : "disabled"}>${t.gather}</button>
       <button id="btn-rest" ${engine.canRest() ? "" : "disabled"}>${t.rest}</button>
-      <button id="btn-build" ${engine.canBuild() ? "" : "disabled"}>${t.build} (${buildCost}W)</button>
+      <button id="btn-build" ${engine.canBuild() ? "" : "disabled"}>${t.buildBtnCost(buildCost)}</button>
       <button id="btn-trade" ${engine.canTrade() ? "" : "disabled"}>${t.trade}</button>
       <button id="btn-steal" class="full-span" ${engine.canSteal() ? "" : "disabled"}>${t.steal}</button>
       <button id="btn-end-turn" class="btn-ice full-span" ${s.phase !== "turn" ? "disabled" : ""}>${t.endTurn}</button>
@@ -523,9 +596,12 @@ function renderModals(engine, devOpts, t, callbacks) {
 
       host.innerHTML = `
         <div class="modal-card discovery-modal">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div class="modal-header-row">
             <div class="modal-title">${title}</div>
-            <span class="badge">${tile.stock}/${CONFIG.TILE_STOCK[tile.kind]}</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span class="badge">${tile.stock}/${CONFIG.TILE_STOCK[tile.kind]}</span>
+              <button id="disc-close-top" class="modal-close-x" title="${t.decideLaterBtn}" aria-label="${t.decideLaterBtn}">✕</button>
+            </div>
           </div>
           <div style="font-size:0.82rem;color:var(--text-muted);">${t.discoverySub}</div>
           <div class="specimen-grid">${cardsHtml}</div>
@@ -539,6 +615,7 @@ function renderModals(engine, devOpts, t, callbacks) {
         btn.onclick = () => callbacks.onGatherSpecies(btn.dataset.sid);
       });
       document.getElementById("disc-close").onclick = callbacks.onCloseDiscovery;
+      document.getElementById("disc-close-top").onclick = callbacks.onCloseDiscovery;
       return;
     }
   }
@@ -592,7 +669,7 @@ function renderModals(engine, devOpts, t, callbacks) {
             <li style="display:flex;justify-content:space-between;align-items:center;">
               <span><strong>${p.name}</strong>${s.charactersEnabled ? ` — <span style="color:${p.color}">${t.charNames[p.character]}</span>` : ""} (${p.alive ? `${p.points} ${t.pts}` : `Spirit: ${p.spiritPoints} ${t.pts}`})</span>
               <span class="badge" style="background:${winIds.has(p.id) ? "rgba(34,197,94,0.25)" : "rgba(239,68,68,0.2)"}">
-                ${winIds.has(p.id) ? "WIN" : "LOSE"}
+                ${winIds.has(p.id) ? t.winTag : t.loseTag}
               </span>
             </li>
           `).join("")}
@@ -629,7 +706,7 @@ export function renderJournalModal({ discoveredIds, lang, filter = "all", onFilt
           <div class="specimen-art-box locked"><img src="${sp.image}" alt="?"></div>
           <div>
             <div class="specimen-name">${t.unknownSpecies}</div>
-            <div class="specimen-latin">??? • ${sp.category.toUpperCase()}</div>
+            <div class="specimen-latin">??? • ${(sp.category === "food" ? t.foodLabel : t.woodLabel).toUpperCase()}</div>
             <div style="font-size:0.75rem;color:var(--text-dim);margin-top:4px;">${t.unknownHint}</div>
           </div>
         </div>
@@ -661,10 +738,11 @@ export function renderJournalModal({ discoveredIds, lang, filter = "all", onFilt
           <div class="modal-title">${t.journalTitle} (${unlocked.size}/20)</div>
           <div style="font-size:0.8rem;color:var(--text-muted);">${t.journalSub}</div>
         </div>
-        <div style="display:flex;gap:6px;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
           <button class="j-filter-btn ${filter === "all" ? "btn-ice" : "btn-ghost"}" data-f="all" style="padding:5px 9px;font-size:0.74rem;">${t.filterAll}</button>
           <button class="j-filter-btn ${filter === "wood" ? "btn-ice" : "btn-ghost"}" data-f="wood" style="padding:5px 9px;font-size:0.74rem;">${t.filterWood}</button>
           <button class="j-filter-btn ${filter === "food" ? "btn-ice" : "btn-ghost"}" data-f="food" style="padding:5px 9px;font-size:0.74rem;">${t.filterFood}</button>
+          <button id="j-close-top" class="modal-close-x" aria-label="${t.continueBtn}">✕</button>
         </div>
       </div>
       <div class="journal-list">${itemsHtml}</div>
@@ -678,6 +756,7 @@ export function renderJournalModal({ discoveredIds, lang, filter = "all", onFilt
     btn.onclick = () => onFilterChange(btn.dataset.f);
   });
   document.getElementById("j-close").onclick = onClose;
+  document.getElementById("j-close-top").onclick = onClose;
 }
 
 function renderMissionBanner(engine, t, livingCount, seats) {
@@ -722,9 +801,12 @@ export function renderGuideModal({ lang, onClose }) {
 
   host.innerHTML = `
     <div class="modal-card guide-modal">
-      <div>
-        <div class="modal-title">${t.guideTitle}</div>
-        <div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px;">${t.guideSub}</div>
+      <div class="modal-header-row">
+        <div>
+          <div class="modal-title">${t.guideTitle}</div>
+          <div style="font-size:0.82rem;color:var(--text-muted);margin-top:2px;">${t.guideSub}</div>
+        </div>
+        <button id="guide-close-top" class="modal-close-x" aria-label="${t.guideDoneBtn}">✕</button>
       </div>
       <div class="guide-grid">
         ${t.guideCards.map(c => `
@@ -740,4 +822,5 @@ export function renderGuideModal({ lang, onClose }) {
     </div>
   `;
   document.getElementById("guide-close-btn").onclick = onClose;
+  document.getElementById("guide-close-top").onclick = onClose;
 }

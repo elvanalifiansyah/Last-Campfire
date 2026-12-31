@@ -183,12 +183,12 @@ function renderSetupPlayers() {
         <div class="player-setup-head">
           <img id="setup-img-${i}" src="${ASSETS.portraits[charObj.id]}" alt="${charObj.id}" style="border-color:${CONFIG.PLAYER_COLORS[i]}">
           <div class="field-group" style="flex:1">
-            <label>Player ${i + 1}</label>
+            <label>${t.playerLabel(i + 1)}</label>
             <input type="text" id="setup-name-${i}" value="${existingNames[i] || defaultNames[i]}" maxlength="14">
           </div>
         </div>
         <div class="field-group">
-          <label>Character</label>
+          <label>${t.characterLabel}</label>
           <select id="setup-char-${i}">
             ${CONFIG.CHARACTERS.map(c => `<option value="${c.id}" ${c.id === charObj.id ? "selected" : ""}>${t.charNames[c.id]}</option>`).join("")}
           </select>
@@ -207,7 +207,7 @@ function renderSetupPlayers() {
         <div class="player-setup-head">
           <img id="setup-img-${i}" src="${ASSETS.portraits.mystery}" alt="mystery" style="border-color:${CONFIG.PLAYER_COLORS[i]}">
           <div class="field-group" style="flex:1">
-            <label>Player ${i + 1}</label>
+            <label>${t.playerLabel(i + 1)}</label>
             <input type="text" id="setup-name-${i}" value="${existingNames[i] || defaultNames[i]}" maxlength="14">
           </div>
         </div>
@@ -228,6 +228,14 @@ function applyStaticLabels() {
   document.getElementById("btn-new-game").textContent = t.newGame;
   document.getElementById("btn-journal").textContent = t.journalBtn(globalDiscovered.size);
   document.getElementById("setup-title").textContent = t.setupTitle;
+  const lblCount = document.getElementById("lbl-setup-count");
+  if (lblCount) lblCount.textContent = t.playersCount;
+  const lblDiff = document.getElementById("lbl-setup-diff");
+  if (lblDiff) lblDiff.textContent = t.difficulty;
+  [2, 3, 4].forEach(n => {
+    const o = document.getElementById(`opt-count-${n}`);
+    if (o) o.textContent = t.playersOption(n);
+  });
   const optEasy = document.getElementById("opt-diff-easy");
   const optNormal = document.getElementById("opt-diff-normal");
   const optHard = document.getElementById("opt-diff-hard");
@@ -322,9 +330,9 @@ function openTradeModal() {
       <div class="modal-card">
         <div class="modal-title">${t.tradeTitle}</div>
         <div class="field-group">
-          <label>Partner</label>
+          <label>${t.partnerLabel}</label>
           <select id="tr-partner">
-            ${peers.map(o => `<option value="${o.id}" ${o.id === partner.id ? "selected" : ""}>${o.name} (F:${o.foodItems.length}, W:${o.woodItems.length})</option>`).join("")}
+            ${peers.map(o => `<option value="${o.id}" ${o.id === partner.id ? "selected" : ""}>${o.name} (${t.foodShort}:${o.foodItems.length}, ${t.woodShort}:${o.woodItems.length})</option>`).join("")}
           </select>
         </div>
         <div class="field-group">
@@ -416,19 +424,20 @@ function openStealModal() {
 
     const choiceHtml = isTrickster
       ? `<div class="field-group">
-          <label>Trickster — Pilih Spesimen Spesifik (Dadu 3–6)</label>
+          <label>${t.stealTricksterLabel}</label>
           <select id="st-choice">
             ${targetAll.map(it => {
               const sp = SPECIES[it.speciesId];
-              return `<option value="${it.uid}">[${sp.category.toUpperCase()}] ${sp.name[s.lang]} (${sp.latin})</option>`;
+              const catLbl = sp.category === "food" ? t.foodLabel : t.woodLabel;
+              return `<option value="${it.uid}">[${catLbl}] ${sp.name[s.lang]} (${sp.latin})</option>`;
             }).join("")}
           </select>
         </div>`
       : `<div class="field-group">
-          <label>Kategori Item (Dadu 4–6)</label>
+          <label>${t.stealCategoryLabel}</label>
           <select id="st-choice">
-            <option value="food">1 Food (${target.foodItems.length})</option>
-            <option value="wood">1 Wood (${target.woodItems.length})</option>
+            <option value="food">${t.stealOneFood(target.foodItems.length)}</option>
+            <option value="wood">${t.stealOneWood(target.woodItems.length)}</option>
           </select>
         </div>`;
 
@@ -436,9 +445,9 @@ function openStealModal() {
       <div class="modal-card">
         <div class="modal-title">${t.stealTitle}</div>
         <div class="field-group">
-          <label>Target</label>
+          <label>${t.targetLabel}</label>
           <select id="st-target">
-            ${peers.map(o => `<option value="${o.id}" ${o.id === target.id ? "selected" : ""}>${o.name} (Food: ${o.foodItems.length}, Wood: ${o.woodItems.length})</option>`).join("")}
+            ${peers.map(o => `<option value="${o.id}" ${o.id === target.id ? "selected" : ""}>${o.name} (${t.foodLabel}: ${o.foodItems.length}, ${t.woodLabel}: ${o.woodItems.length})</option>`).join("")}
           </select>
         </div>
         ${choiceHtml}
@@ -460,7 +469,7 @@ function openStealModal() {
       const choice = isTrickster ? Number(rawChoice) : rawChoice;
       const res = engine.doSteal(target.id, choice);
       if (!res) {
-        document.getElementById("st-err").textContent = "Target tidak memiliki item itu atau tasmu sudah penuh.";
+        document.getElementById("st-err").textContent = t.stealInvalid;
         return;
       }
       host.classList.add("hidden");

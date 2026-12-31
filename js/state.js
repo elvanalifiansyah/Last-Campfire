@@ -161,8 +161,7 @@ export class GameEngine {
         character: p.character,
         color: p.color,
         roleRevealed: !hiddenRoles,
-        turnNonRangerBudget: 0,
-        turnSpentMove: 0,
+        turnNonRangerLeft: 0,
         r: CONFIG.CAMPFIRE.r,
         c: CONFIG.CAMPFIRE.c,
         health: CONFIG.PLAYER_START.health,
@@ -200,6 +199,8 @@ export class GameEngine {
       currentPlayerIdx: 0,
       diceValue: null,
       stepsLeft: 0,
+      turnRollBreakdown: null,
+      turnMoveNotice: null,
       actionTaken: false,
       activeDiscoveryTile: null,
       discoveredSpecies: ["lingonberry", "bog_cranberry"],
@@ -220,12 +221,16 @@ export class GameEngine {
       }
     };
 
-    this.log(`Game dimulai (${orderedPlayers.length} pemain, ${difficulty}). Target sinyal: ${this.state.target} Fuel.`, "fire");
+    this.log(this.t.logs.gameStart(orderedPlayers.length, this.t.diffNames[difficulty] || difficulty, this.state.target), "fire");
     return this.state;
   }
 
   get currentPlayer() {
     return this.state.players[this.state.currentPlayerIdx];
+  }
+
+  get t() {
+    return I18N[this.state?.lang] || I18N.id;
   }
 
   syncCounts(p) {
@@ -338,8 +343,9 @@ export class GameEngine {
     return { fuel, points, damp, dried };
   }
 
-  _getRawCarryMovePenalty(p) {
+  getCarryPenaltyDetails(p) {
     let penalty = 0;
+    const heavyWoodIds = [];
     const counts = {};
     for (const it of p.woodItems) {
       counts[it.speciesId] = (counts[it.speciesId] || 0) + 1;
@@ -348,14 +354,27 @@ export class GameEngine {
       const sp = SPECIES[sid];
       if (sp && sp.rules.heavyThreshold && cnt >= sp.rules.heavyThreshold) {
         penalty += 1;
+        heavyWoodIds.push(sid);
       }
     }
-    return penalty;
+    return { penalty, heavyWoodIds };
+  }
+
+  _getRawCarryMovePenalty(p) {
+    return this.getCarryPenaltyDetails(p).penalty;
   }
 
   getCarryMovePenalty(p) {
     if (this.hasAbility(p, "ranger")) return 0;
     return this._getRawCarryMovePenalty(p);
+  }
+
+  getUpcomingRollPreview(p = this.currentPlayer) {
+    const rangerBonus = this.hasAbility(p, "ranger") ? 1 : 0;
+    const foodMod = p.nextRoundMoveMod || 0;
+    const { penalty: rawCarryPenalty, heavyWoodIds } = this.getCarryPenaltyDetails(p);
+    const carryPenalty = rangerBonus ? 0 : rawCarryPenalty;
+    return { rangerBonus, foodMod, rawCarryPenalty, carryPenalty, heavyWoodIds };
   }
 
   revealPlayerRole(player, reasonKey = "voluntary", nightMsgs = null) {
@@ -366,9 +385,7 @@ export class GameEngine {
     const t = I18N[this.state.lang] || I18N.id;
     const roleName = t.charNames[player.character] || player.character;
     const reasonText = (t.revealReason && t.revealReason[reasonKey]) || reasonKey;
-    const msg = this.state.lang === "en"
-      ? `IDENTITY REVEALED! ${player.name} is the ${roleName} (${reasonText})!`
-      : `IDENTITAS TERBONGKAR! ${player.name} ternyata adalah ${roleName} (${reasonText})!`;
+    const msg = t.logs.identityRevealed(player.name, roleName, reasonText);
     sfx.playReveal();
     this.log(msg, "fire");
     if (Array.isArray(nightMsgs)) nightMsgs.push(msg);
@@ -395,6 +412,8 @@ export class GameEngine {
     this.state.phase = "roll";
     this.state.diceValue = null;
     this.state.stepsLeft = 0;
+    this.state.turnRollBreakdown = null;
+    this.state.turnMoveNotice = null;
     this.state.actionTaken = false;
     this.state.activeDiscoveryTile = null;
   }
@@ -406,28 +425,38 @@ export class GameEngine {
     const rangerBonus = this.hasAbility(p, "ranger") ? 1 : 0;
     const foodMod = p.nextRoundMoveMod || 0;
     p.nextRoundMoveMod = 0;
-    const rawCarryPenalty = this._getRawCarryMovePenalty(p);
-    const carryPenalty = this.getCarryMovePenalty(p);
+    const { penalty: rawCarryPenalty, heavyWoodIds } = this.getCarryPenaltyDetails(p);
+    const carryPenalty = rangerBonus ? 0 : rawCarryPenalty;
 
     const nonRangerBudget = Math.max(1, raw + foodMod - rawCarryPenalty);
     const total = Math.max(1, raw + rangerBonus + foodMod - carryPenalty);
-    p.turnNonRangerBudget = nonRangerBudget;
-    p.turnSpentMove = 0;
+    p.turnNonRangerLeft = nonRangerBudget;
     this.state.diceValue = raw;
     this.state.stepsLeft = total;
+    this.state.turnRollBreakdown = {
+      raw,
+      rangerBonus,
+      foodMod,
+      rawCarryPenalty,
+      carryPenalty,
+      heavyWoodIds,
+      total
+    };
+    this.state.turnMoveNotice = null;
     this.state.phase = "turn";
     sfx.playRoll();
 
+    const t = this.t;
     if (this.state.hiddenRoles && !p.roleRevealed) {
       // Keep Ranger bonus & weight immunity private until player actually spends past normal budget
-      this.log(`${p.name} melempar dadu: ${raw}.`);
+      this.log(t.logs.rollHidden(p.name, raw));
     } else {
       const parts = [`${raw}`];
-      if (rangerBonus) parts.push("+1 Ranger");
-      if (foodMod > 0) parts.push(`+${foodMod} Pangan`);
-      if (foodMod < 0) parts.push(`${foodMod} Kalori Rendah`);
-      if (carryPenalty > 0) parts.push(`-${carryPenalty} Beban Kayu`);
-      this.log(`${p.name} melempar dadu: ${parts.join(" ")} = ${total} poin gerak.`);
+      if (rangerBonus) parts.push(t.moveModRanger);
+      if (foodMod > 0) parts.push(t.logs.rollModFoodPlus(foodMod));
+      if (foodMod < 0) parts.push(t.logs.rollModFoodMinus(foodMod));
+      if (carryPenalty > 0) parts.push(t.logs.rollModCarry(carryPenalty));
+      this.log(t.logs.rollOpen(p.name, parts.join(" "), total));
     }
   }
 
@@ -455,14 +484,16 @@ export class GameEngine {
 
     p.r = r;
     p.c = c;
-    const cost = tile.revealed ? CONFIG.MOVE.stepCost : CONFIG.MOVE.revealCost;
-    const prevSteps = this.state.stepsLeft;
+    const wasHidden = !tile.revealed;
+    const cost = wasHidden ? CONFIG.MOVE.revealCost : CONFIG.MOVE.stepCost;
+    // Simulate exact remaining budget a non-Ranger would have had before this move
+    const couldNonRangerMove = p.turnNonRangerLeft >= 1;
     this.state.stepsLeft = Math.max(0, this.state.stepsLeft - cost);
-    // Count effective movement points consumed (reveal with 1 pt left consumes 1 pt)
-    p.turnSpentMove += Math.min(prevSteps, cost);
+    p.turnNonRangerLeft = Math.max(0, p.turnNonRangerLeft - cost);
+    this.state.turnMoveNotice = null;
     sfx.playStep();
 
-    if (this.hasAbility(p, "ranger") && !p.roleRevealed && p.turnSpentMove > p.turnNonRangerBudget) {
+    if (this.hasAbility(p, "ranger") && !p.roleRevealed && !couldNonRangerMove) {
       this.revealPlayerRole(p, "rangerMove");
     }
 
@@ -472,7 +503,7 @@ export class GameEngine {
       tile.spiritWolf = false;
       tile.spiritOwnerId = null;
       if (p.tools.includes("knife")) {
-        this.log(`${p.name} memukul mundur Spirit Wolf dengan Pisau (0 damage)!`, "good");
+        this.log(this.t.logs.spiritWolfBlocked(p.name), "good");
       } else {
         sfx.playWolf();
         if (ownerId !== null) {
@@ -481,16 +512,37 @@ export class GameEngine {
             spOwner.spiritPoints += CONFIG.NIGHT.spiritWolfHitPoints;
           }
         }
-        this.log(`${p.name} diterkam Spirit Wolf! (-${CONFIG.NIGHT.spiritWolfDamage} HP)`, "danger");
+        this.log(this.t.logs.spiritWolfHit(p.name, CONFIG.NIGHT.spiritWolfDamage), "danger");
         this.applyDamage(p, CONFIG.NIGHT.spiritWolfDamage);
         if (!p.alive || this.state.gameOver) return true;
       }
     }
 
-    if (!tile.revealed) {
+    if (wasHidden) {
       const isWolf = tile.kind === "wolf";
-      this.revealTile(p, tile, { openDiscoveryCard: true });
-      if (isWolf) this.state.stepsLeft = 0;
+      const isResource = tile.kind === "wood" || tile.kind === "food";
+      const t = this.t;
+      const canOpenDiscovery = !this.state.actionTaken;
+      this.revealTile(p, tile, { openDiscoveryCard: canOpenDiscovery });
+      if (isWolf) {
+        this.state.stepsLeft = 0;
+        p.turnNonRangerLeft = 0;
+        if (p.alive && !this.state.gameOver) {
+          this.state.turnMoveNotice = { tone: "danger", msg: t.moveNoticeWolf(p.tools.includes("knife")) };
+        }
+      } else if (p.alive && !this.state.gameOver) {
+        if (isResource && !canOpenDiscovery) {
+          const spNames = tile.options.map(sid => SPECIES[sid].name[this.state.lang]).join(" / ");
+          this.state.turnMoveNotice = {
+            tone: this.state.stepsLeft === 0 ? "warn" : "info",
+            msg: t.moveNoticeDiscoveredNoAction(t.tiles[tile.kind], spNames, this.state.stepsLeft === 0)
+          };
+        } else {
+          this.state.turnMoveNotice = this.state.stepsLeft === 0
+            ? { tone: "warn", msg: t.moveNoticeRevealZero }
+            : { tone: "info", msg: t.moveNoticeRevealCost };
+        }
+      }
     }
 
     return true;
@@ -499,35 +551,37 @@ export class GameEngine {
   revealTile(player, tile, { openDiscoveryCard = false } = {}) {
     tile.revealed = true;
     sfx.playReveal();
+    const t = this.t;
 
     if (tile.kind === "tool") {
       const toolId = tile.tool;
+      const toolName = (t.toolNames && t.toolNames[toolId]) || (toolId ? toolId.toUpperCase() : "");
       if (toolId && !player.tools.includes(toolId)) {
         player.tools.push(toolId);
-        this.log(`${player.name} menemukan alat: ${toolId.toUpperCase()}!`, "good");
+        this.log(t.logs.toolFound(player.name, toolName), "good");
       } else {
-        this.log(`${player.name} menemukan ${toolId?.toUpperCase()} duplikat (dibuang).`);
+        this.log(t.logs.toolDup(player.name, toolName));
       }
       tile.tool = null;
       tile.kind = "empty";
     } else if (tile.kind === "wolf") {
       if (player.tools.includes("knife")) {
-        this.log(`${player.name} membuka Serigala liar, tetapi aman berkat Pisau!`, "good");
+        this.log(t.logs.wildWolfBlocked(player.name), "good");
       } else {
         sfx.playWolf();
-        this.log(`${player.name} disergap Serigala liar! (-${CONFIG.NIGHT.wildWolfDamage} HP)`, "danger");
+        this.log(t.logs.wildWolfHit(player.name, CONFIG.NIGHT.wildWolfDamage), "danger");
         this.applyDamage(player, CONFIG.NIGHT.wildWolfDamage);
       }
       tile.kind = "empty";
     } else if (tile.kind === "wood" || tile.kind === "food") {
       for (const sid of tile.options) this.unlockSpecies(sid);
       const spNames = tile.options.map(sid => SPECIES[sid].name[this.state.lang]).join(" / ");
-      this.log(`${player.name} menemukan ${tile.kind.toUpperCase()}: ${spNames}.`, "good");
-      if (openDiscoveryCard && player.alive && !this.state.gameOver) {
+      this.log(t.logs.resourceFound(player.name, t.tiles[tile.kind], spNames), "good");
+      if (openDiscoveryCard && !this.state.actionTaken && player.alive && !this.state.gameOver) {
         this.state.activeDiscoveryTile = { r: tile.r, c: tile.c };
       }
     } else {
-      this.log(`${player.name} membuka petak ${tile.kind.toUpperCase()}.`);
+      this.log(t.logs.tileOpened(player.name, t.tiles[tile.kind] || tile.kind.toUpperCase()));
     }
   }
 
@@ -589,21 +643,25 @@ export class GameEngine {
       tile.stock -= take;
       this.syncCounts(p);
 
+      const t = I18N[this.state.lang] || I18N.id;
       if (r.stickyNoAxe && !p.tools.includes("axe")) {
         this.state.stepsLeft = 0;
-        this.log(`${p.name} mengambil ${take}× ${spName} (getah lengket menghabiskan sisa langkah!).`, "fire");
+        p.turnNonRangerLeft = 0;
+        this.state.turnMoveNotice = { tone: "danger", msg: t.moveNoticeStickyPine(spName) };
+        this.log(t.logs.gatherSticky(p.name, take, spName), "fire");
       } else if (r.firstHarvestHeal && !tile.balsamHealed) {
         tile.balsamHealed = true;
         const before = p.health;
         p.health = Math.min(CONFIG.LIMITS.maxHealth, p.health + r.firstHarvestHeal);
         sfx.playHeal();
-        this.log(`${p.name} mengambil ${take}× ${spName} (getah antiseptik: +${p.health - before} HP!).`, "good");
+        this.log(t.logs.gatherBalsam(p.name, take, spName, p.health - before), "good");
       } else if (r.immediateMoveBonus) {
         this.state.stepsLeft += r.immediateMoveBonus;
-        p.turnNonRangerBudget += r.immediateMoveBonus;
-        this.log(`${p.name} mengambil ${take}× ${spName} (+${r.immediateMoveBonus} poin gerak instan!).`, "good");
+        p.turnNonRangerLeft += r.immediateMoveBonus;
+        this.state.turnMoveNotice = { tone: "good", msg: t.moveNoticeInstantBonus(spName, r.immediateMoveBonus) };
+        this.log(t.logs.gatherMoveBonus(p.name, take, spName, r.immediateMoveBonus), "good");
       } else {
-        this.log(`${p.name} mengambil ${take}× ${spName}.`, "good");
+        this.log(t.logs.gatherNormal(p.name, take, spName), "good");
       }
     } else {
       const hadNoFood = p.foodItems.length === 0;
@@ -614,16 +672,20 @@ export class GameEngine {
       tile.stock -= take;
       this.syncCounts(p);
 
+      const t = I18N[this.state.lang] || I18N.id;
       if (r.harvestMoveCost) {
         const loss = p.tools.includes("knife") ? Math.max(1, r.harvestMoveCost - 1) : r.harvestMoveCost;
         this.state.stepsLeft = Math.max(0, this.state.stepsLeft - loss);
-        this.log(`${p.name} mengupas ${take}× ${spName} (-${loss} poin gerak).`, "fire");
+        p.turnNonRangerLeft = Math.max(0, p.turnNonRangerLeft - loss);
+        this.state.turnMoveNotice = { tone: "warn", msg: t.moveNoticeCambium(spName, loss) };
+        this.log(t.logs.gatherCambium(p.name, take, spName, loss), "fire");
       } else if (r.immediateMoveBonus) {
         this.state.stepsLeft += r.immediateMoveBonus;
-        p.turnNonRangerBudget += r.immediateMoveBonus;
-        this.log(`${p.name} mengambil ${take}× ${spName} (+${r.immediateMoveBonus} poin gerak instan!).`, "good");
+        p.turnNonRangerLeft += r.immediateMoveBonus;
+        this.state.turnMoveNotice = { tone: "good", msg: t.moveNoticeInstantBonus(spName, r.immediateMoveBonus) };
+        this.log(t.logs.gatherMoveBonus(p.name, take, spName, r.immediateMoveBonus), "good");
       } else {
-        this.log(`${p.name} mengambil ${take}× ${spName}.`, "good");
+        this.log(t.logs.gatherNormal(p.name, take, spName), "good");
       }
     }
 
@@ -678,11 +740,12 @@ export class GameEngine {
     this.state.metrics.actionsCount.deliver += toDeliver.length;
     sfx.playDeliver();
 
+    const t = this.t;
     const spName = SPECIES[speciesId].name[this.state.lang];
     if (totalFuel === 0) {
-      this.log(`${p.name} membuang ${toDeliver.length}× ${spName} basah ke api (+0 Fuel, +0 Poin).`, "danger");
+      this.log(t.logs.deliverWet(p.name, toDeliver.length, spName), "danger");
     } else {
-      this.log(`${p.name} menyetor ${toDeliver.length}× ${spName} (+${totalFuel} Fuel, +${totalPoints} Poin).`, "fire");
+      this.log(t.logs.deliverNormal(p.name, toDeliver.length, spName, totalFuel, totalPoints), "fire");
     }
 
     if (smoked) {
@@ -698,17 +761,17 @@ export class GameEngine {
         }
       }
       if (preservedCount > 0) {
-        this.log(`Asap ${spName} mengawetkan ${preservedCount} makanan di Api Unggun (+1 ronde)!`, "good");
+        this.log(t.logs.smokePreserved(spName, preservedCount), "good");
       }
     }
 
     if (stabilized && !this.state.fireStabilizedThisNight) {
       this.state.fireStabilizedThisNight = true;
-      this.log(`Bara ${spName} menstabilkan api: penyusutan malam ini hanya -1 Fuel!`, "good");
+      this.log(t.logs.fireStabilized(spName), "good");
     }
 
     if (sparked) {
-      this.log(`Percikan bara ${spName} di api besar melukai ${p.name} (-1 HP)!`, "danger");
+      this.log(t.logs.jackPineSpark(spName, p.name), "danger");
       this.applyDamage(p, 1);
     }
 
@@ -716,7 +779,7 @@ export class GameEngine {
       this.state.arrivalRound = this.state.round + CONFIG.NIGHT.heliDelayRounds;
       this.state.metrics.heliCalledRound = this.state.round;
       sfx.playHeli();
-      this.log(`HELIKOPTER DIPANGGIL! Mendarat di akhir Ronde ${this.state.arrivalRound}!`, "fire");
+      this.log(t.logs.heliCalled(this.state.arrivalRound), "fire");
     }
     return true;
   }
@@ -763,7 +826,7 @@ export class GameEngine {
     this.state.actionTaken = true;
     this.state.metrics.actionsCount.rest += 1;
     sfx.playHeal();
-    this.log(`${p.name} beristirahat di Shelter (+${actualHeal} HP).`, "good");
+    this.log(this.t.logs.restHealed(p.name, actualHeal), "good");
     if (this.hasAbility(p, "builder") && actualHeal >= 2) {
       this.revealPlayerRole(p, "builderRest");
     }
@@ -810,7 +873,7 @@ export class GameEngine {
     tile.kind = "shelter";
     this.state.actionTaken = true;
     this.state.metrics.actionsCount.build += 1;
-    this.log(`${p.name} membangun Shelter baru (-${cost} Kayu).`, "good");
+    this.log(this.t.logs.builtShelter(p.name, cost), "good");
     if (cost === 1 && !usedUniversalOneWood && this.hasAbility(p, "builder")) {
       this.revealPlayerRole(p, "builderBuild");
     }
@@ -876,7 +939,7 @@ export class GameEngine {
     this.syncCounts(t);
     this.state.actionTaken = true;
     this.state.metrics.actionsCount.trade += 1;
-    this.log(`${p.name} & ${t.name} menyelesaikan pertukaran barang.`, "good");
+    this.log(this.t.logs.tradeDone(p.name, t.name), "good");
     return true;
   }
 
@@ -932,16 +995,16 @@ export class GameEngine {
       this.state.metrics.actionsCount.stealSuccess += 1;
       const spName = SPECIES[chosenItem.speciesId].name[this.state.lang];
       if (this.hasAbility(p, "trickster") && roll === 3) {
-        this.log(`${p.name} mencuri 1× ${spName} dari ${t.name} (Dadu 3)!`, "fire");
+        this.log(this.t.logs.stealRoll3(p.name, spName, t.name), "fire");
         this.revealPlayerRole(p, "tricksterSteal");
       } else if (this.state.hiddenRoles && !p.roleRevealed) {
-        this.log(`${p.name} mencuri 1× ${spName} dari ${t.name} (Dadu ${roll})!`, "fire");
+        this.log(this.t.logs.stealHidden(p.name, spName, t.name, roll), "fire");
       } else {
-        this.log(`${p.name} mencuri 1× ${spName} dari ${t.name} (Dadu ${roll} >= ${minNeeded})!`, "fire");
+        this.log(this.t.logs.stealOpen(p.name, spName, t.name, roll, minNeeded), "fire");
       }
       return { success: true, roll, item: chosenItem };
     } else {
-      this.log(`${p.name} gagal mencuri dari ${t.name} (Dadu ${roll}) dan terkena -1 HP!`, "danger");
+      this.log(this.t.logs.stealFail(p.name, t.name, roll), "danger");
       this.applyDamage(p, CONFIG.NIGHT.stealFailDamage);
       return { success: false, roll };
     }
@@ -965,7 +1028,7 @@ export class GameEngine {
       }
       const roleLabel = this.state.charactersEnabled ? ` (${(I18N[this.state.lang]?.charNames?.[player.character]) || player.character})` : "";
       player.roleRevealed = true;
-      this.log(`${player.name}${roleLabel} tumbang dan bangkit sebagai Winter Spirit (Penguasa Badai)!`, "danger");
+      this.log(this.t.logs.eliminated(player.name, roleLabel), "danger");
       this.checkEnd();
     }
   }
@@ -984,6 +1047,8 @@ export class GameEngine {
       this.state.phase = skipPassScreen ? "roll" : "pass";
       this.state.diceValue = null;
       this.state.stepsLeft = 0;
+      this.state.turnRollBreakdown = null;
+      this.state.turnMoveNotice = null;
       this.state.actionTaken = false;
     } else {
       this.resolveNight();
@@ -1009,7 +1074,7 @@ export class GameEngine {
     return { stage: "ended", wave: rounds.length, totalWaves: rounds.length, targetRound: null };
   }
 
-  _spawnStormDebris(wantWood, wantFood, msgs, reasonLabel = "Badai") {
+  _spawnStormDebris(wantWood, wantFood, msgs, reasonKey = "debrisStorm") {
     const candidates = [];
     for (const row of this.state.board) {
       for (const tile of row) {
@@ -1044,10 +1109,12 @@ export class GameEngine {
     }
 
     if (spawnedWood > 0 || spawnedFood > 0) {
+      const t = this.t;
       const parts = [];
-      if (spawnedWood > 0) parts.push(`${spawnedWood} petak Kayu tumbang`);
-      if (spawnedFood > 0) parts.push(`${spawnedFood} petak Pangan tersingkap`);
-      msgs.push(`${reasonLabel} menyisakan sumber daya baru: ${parts.join(" & ")} di area aktif!`);
+      if (spawnedWood > 0) parts.push(t.logs.debrisWoodPart(spawnedWood));
+      if (spawnedFood > 0) parts.push(t.logs.debrisFoodPart(spawnedFood));
+      const reasonLabel = t.logs[reasonKey] || reasonKey;
+      msgs.push(t.logs.debrisMsg(reasonLabel, parts.join(" & ")));
     }
   }
 
@@ -1064,7 +1131,7 @@ export class GameEngine {
     const needWood = (activeWood === 0 && this.state.arrivalRound === null) ? 1 : 0;
     const needFood = (activeFood === 0) ? 1 : 0;
     if (needWood > 0 || needFood > 0) {
-      this._spawnStormDebris(needWood, needFood, msgs, "Angin hutan");
+      this._spawnStormDebris(needWood, needFood, msgs, "debrisForest");
     }
   }
 
@@ -1098,70 +1165,71 @@ export class GameEngine {
         let dmgDelta = 0;
         const notes = [];
 
+        const t = this.t;
         let cookRevealReason = null;
         if (isCook && atFire && this.state.fire >= CONFIG.NIGHT.cookMinFireToHeal && p.health < CONFIG.LIMITS.maxHealth) {
           healDelta += 1;
-          notes.push("+1 HP Cook");
+          notes.push(t.logs.nightNoteCookHeal);
           cookRevealReason = "cookHeal";
         }
         if (r.nightHeal) {
           healDelta += r.nightHeal;
-          notes.push(`+${r.nightHeal} HP`);
+          notes.push(t.logs.nightNoteHeal(r.nightHeal));
         }
         if (r.nightHealAtFire) {
           if (atFire) {
             healDelta += r.nightHealAtFire;
-            notes.push(`+${r.nightHealAtFire} HP direbus`);
+            notes.push(t.logs.nightNoteBoiled(r.nightHealAtFire));
           } else if (isCook) {
-            notes.push("aman diolah Cook");
+            notes.push(t.logs.nightNoteCookSafe);
             cookRevealReason = cookRevealReason || "cookRaw";
           } else {
             dmgDelta += r.rawPenaltyOutsideFire || 0;
-            notes.push(`-${r.rawPenaltyOutsideFire} HP mentah`);
+            notes.push(t.logs.nightNoteRawDmg(r.rawPenaltyOutsideFire));
           }
         }
         if (r.outsideColdRoll && !atFire && !isCook) {
           const coldRoll = rollD6();
           if (coldRoll <= 2) {
             dmgDelta += 1;
-            notes.push(`Dadu ${coldRoll}: -1 HP kedinginan`);
+            notes.push(t.logs.nightNoteColdRoll(coldRoll));
           }
         }
         if (r.acidicLowHpOutside && !atFire && !atShelter && p.health <= 2) {
           if (isCook) {
-            notes.push("aman diolah Cook");
+            notes.push(t.logs.nightNoteCookSafe);
             cookRevealReason = cookRevealReason || "cookRaw";
           } else {
             dmgDelta += 1;
-            notes.push("-1 HP asam lambung");
+            notes.push(t.logs.nightNoteAcid);
           }
         }
         if (r.nextRoundMoveBonus) {
           p.nextRoundMoveMod = (p.nextRoundMoveMod || 0) + r.nextRoundMoveBonus;
-          notes.push(`+${r.nextRoundMoveBonus} gerak R${this.state.round + 1}`);
+          notes.push(t.logs.nightNoteMovePlus(r.nextRoundMoveBonus, this.state.round + 1));
         }
         if (r.nextRoundMoveBonusAtSafe && (atFire || atShelter)) {
           p.nextRoundMoveMod = (p.nextRoundMoveMod || 0) + r.nextRoundMoveBonusAtSafe;
-          notes.push(`+${r.nextRoundMoveBonusAtSafe} gerak R${this.state.round + 1}`);
+          notes.push(t.logs.nightNoteMovePlus(r.nextRoundMoveBonusAtSafe, this.state.round + 1));
         }
         if (r.nextRoundMovePenalty) {
           p.nextRoundMoveMod = (p.nextRoundMoveMod || 0) - r.nextRoundMovePenalty;
-          notes.push(`-${r.nextRoundMovePenalty} gerak R${this.state.round + 1}`);
+          notes.push(t.logs.nightNoteMoveMinus(r.nextRoundMovePenalty, this.state.round + 1));
         }
         if (r.blizzardImmuneNight) {
           blizzardImmunePlayers.add(p.id);
-          notes.push("Tahan Beku malam ini");
+          notes.push(t.logs.nightNoteBlizzardImmune);
         }
         if (r.blockHealOutdoors && !atFire && !atShelter && healDelta > 0) {
           healDelta = 0;
-          notes.push("serat kering memblokir pulih HP");
+          notes.push(t.logs.nightNoteDryBlock);
         }
 
         if (healDelta > 0) {
           p.health = Math.min(CONFIG.LIMITS.maxHealth, p.health + healDelta);
         }
         const detail = notes.length > 0 ? ` (${notes.join(", ")})` : "";
-        msgs.push(`${p.name} makan ${spName}${detail}.`);
+        msgs.push(t.logs.nightAte(p.name, spName, detail));
         if (cookRevealReason) {
           this.revealPlayerRole(p, cookRevealReason, msgs);
         }
@@ -1174,11 +1242,12 @@ export class GameEngine {
           }
         }
       } else {
-        const why = mealChoice === "fast" ? "memilih berpuasa demi menyimpan ransum" : "kehabisan makanan";
         if (mealChoice === "fast") {
           p.plannedMealUid = null; // Auto-reset fast after 1 night so player isn't trapped fasting
+          msgs.push(this.t.logs.nightFast(p.name));
+        } else {
+          msgs.push(this.t.logs.nightStarve(p.name));
         }
-        msgs.push(`${p.name} ${why}! Kehilangan 1 HP.`);
         this.applyDamage(p, 1);
         if (this.state.gameOver) {
           this.state.nightMessages = msgs;
@@ -1193,7 +1262,7 @@ export class GameEngine {
           const lureRoll = rollD6();
           if (lureRoll <= 2) {
             const lureName = SPECIES[lureItem.speciesId].name[this.state.lang];
-            msgs.push(`Aroma ${lureName} mengundang satwa malam! ${p.name} terkena -1 HP (Dadu ${lureRoll}).`);
+            msgs.push(this.t.logs.nightPredator(lureName, p.name, lureRoll));
             this.applyDamage(p, 1);
             if (this.state.gameOver) {
               this.state.nightMessages = msgs;
@@ -1213,7 +1282,7 @@ export class GameEngine {
           const limit = this.getShelfLife(p, fIt.speciesId);
           if (limit != null && fIt.age >= limit) {
             const fName = SPECIES[fIt.speciesId].name[this.state.lang];
-            msgs.push(`${fName} di tas ${p.name} membusuk dan terbuang.`);
+            msgs.push(this.t.logs.nightSpoiled(fName, p.name));
           } else {
             if (isCook && baseLimit != null && fIt.age >= baseLimit) {
               cookPreservedExtra = true;
@@ -1237,12 +1306,12 @@ export class GameEngine {
           wIt.age += 1;
           if (!wasDamp && this.isWoodDamp(wIt)) {
             const wName = spW.name[this.state.lang];
-            msgs.push(`${wName} di tas ${p.name} menyerap embun salju (lembap).`);
+            msgs.push(this.t.logs.nightDamp(wName, p.name));
           }
         }
         if (driedPoplarCount > 0) {
           const dryName = SPECIES.quaking_aspen.name[this.state.lang];
-          msgs.push(`${driedPoplarCount}× ${dryName} milik ${p.name} mengering di ${atFire ? "Api Unggun" : "Shelter"} (+1 Fuel/+1 Poin).`);
+          msgs.push(this.t.logs.nightDried(driedPoplarCount, dryName, p.name, atFire ? this.t.logs.placeFire : this.t.logs.placeShelter));
         }
         this.syncCounts(p);
       }
@@ -1252,14 +1321,14 @@ export class GameEngine {
     const burnAmount = this.state.fireStabilizedThisNight ? 1 : CONFIG.NIGHT.fireBurnPerNight;
     this.state.fireStabilizedThisNight = false;
     this.state.fire -= burnAmount;
-    msgs.push(`Api unggun berkurang ${burnAmount} (sisa ${Math.max(0, this.state.fire)}/${CONFIG.LIMITS.maxFire}).`);
+    msgs.push(this.t.logs.nightFireBurn(burnAmount, Math.max(0, this.state.fire), CONFIG.LIMITS.maxFire));
     if (this.state.fire <= 0) {
       this.state.fire = 0;
       this.state.nightMessages = msgs;
       const spiritWinners = this._getSpiritWinners();
       const reason = spiritWinners.length > 0
-        ? "Api unggun padam! Hutan membeku sepenuhnya — Winter Spirit menguasai badai dan menang!"
-        : "Api unggun padam. Semua penyintas membeku.";
+        ? this.t.logs.endFireOutSpirits
+        : this.t.logs.endFireOutNone;
       this.endGame(spiritWinners, reason, spiritWinners.length > 0 ? "spirits" : "none");
       return;
     }
@@ -1274,9 +1343,9 @@ export class GameEngine {
       const waveIdx = CONFIG.NIGHT.blizzardRounds.indexOf(this.state.round) + 1;
       const newSize = this.state.maxBound - this.state.minBound + 1;
       const endNote = waveIdx === CONFIG.NIGHT.blizzardRounds.length
-        ? " Ini gelombang badai terakhir — peta 3×3 tidak akan menyusut lagi."
+        ? this.t.logs.nightBlizzardFinalNote
         : "";
-      msgs.push(`BADAI SALJU (${waveIdx}/${CONFIG.NIGHT.blizzardRounds.length})! Peta menyusut ke ${newSize}×${newSize}.${endNote}`);
+      msgs.push(this.t.logs.nightBlizzardWave(waveIdx, CONFIG.NIGHT.blizzardRounds.length, newSize, endNote));
       for (const row of this.state.board) {
         for (const tile of row) {
           if (tile.r < this.state.minBound || tile.r > this.state.maxBound || tile.c < this.state.minBound || tile.c > this.state.maxBound) {
@@ -1292,9 +1361,9 @@ export class GameEngine {
           p.r = Math.max(this.state.minBound, Math.min(this.state.maxBound, p.r));
           p.c = Math.max(this.state.minBound, Math.min(this.state.maxBound, p.c));
           if (blizzardImmunePlayers.has(p.id)) {
-            msgs.push(`${p.name} tergeser badai ke dalam, namun kebal beku berkat Arctic Char (0 HP)!`);
+            msgs.push(this.t.logs.nightBlizzardImmune(p.name));
           } else {
-            msgs.push(`${p.name} terhempas badai ke dalam (-1 HP)!`);
+            msgs.push(this.t.logs.nightBlizzardPush(p.name));
             this.applyDamage(p, CONFIG.NIGHT.blizzardPushDamage);
             if (this.state.gameOver) {
               this.state.nightMessages = msgs;
@@ -1315,7 +1384,7 @@ export class GameEngine {
 
     // Replenish Storm Debris after Blizzard waves & prevent resource soft-lock
     if (blizzardHappened) {
-      this._spawnStormDebris(CONFIG.NIGHT.stormDebrisWood, CONFIG.NIGHT.stormDebrisFood, msgs, "Angin badai");
+      this._spawnStormDebris(CONFIG.NIGHT.stormDebrisWood, CONFIG.NIGHT.stormDebrisFood, msgs, "debrisStorm");
     }
     this._ensureActiveResources(msgs);
 
@@ -1372,11 +1441,11 @@ export class GameEngine {
     if (this.state.spiritHazardChoice === "wolf") {
       tile.spiritWolf = true;
       tile.spiritOwnerId = spirit.id;
-      this.log(`Winter Spirit ${spirit.name} menaruh Spirit Wolf di (${r + 1},${c + 1}).`, "danger");
+      this.log(this.t.logs.spiritPlacedWolf(spirit.name, r + 1, c + 1), "danger");
     } else {
       tile.snowdrift = true;
       spirit.spiritPoints += CONFIG.NIGHT.spiritSnowdriftBlockPoints;
-      this.log(`Winter Spirit ${spirit.name} memblokir (${r + 1},${c + 1}) dengan Snowdrift (+${CONFIG.NIGHT.spiritSnowdriftBlockPoints} Poin Spirit).`);
+      this.log(this.t.logs.spiritPlacedSnow(spirit.name, r + 1, c + 1, CONFIG.NIGHT.spiritSnowdriftBlockPoints));
     }
 
     if (this.state.spiritQueue.length === 0) {
@@ -1392,7 +1461,7 @@ export class GameEngine {
       const spiritWinners = this._getSpiritWinners();
       this.endGame(
         spiritWinners,
-        "Tidak ada penyintas yang tersisa — Winter Spirit menguasai hutan beku!",
+        this.t.logs.endNoSurvivorsSpirits,
         spiritWinners.length > 0 ? "spirits" : "none"
       );
       return;
@@ -1401,8 +1470,10 @@ export class GameEngine {
     this.state.phase = skipPassScreen ? "roll" : "pass";
     this.state.diceValue = null;
     this.state.stepsLeft = 0;
+    this.state.turnRollBreakdown = null;
+    this.state.turnMoveNotice = null;
     this.state.actionTaken = false;
-    this.log(`--- Ronde ${this.state.round} dimulai ---`);
+    this.log(this.t.logs.roundStart(this.state.round));
   }
 
   _getSpiritWinners() {
@@ -1414,12 +1485,12 @@ export class GameEngine {
   checkEnd() {
     const living = this.state.players.filter(p => p.alive);
     if (living.length === 1) {
-      this.endGame(living, `${living[0].name} adalah penyintas terakhir yang hidup!`, "survivors");
+      this.endGame(living, this.t.logs.endLastSurvivor(living[0].name), "survivors");
     } else if (living.length === 0) {
       const spiritWinners = this._getSpiritWinners();
       this.endGame(
         spiritWinners,
-        "Semua penyintas gugur di hutan beku — Winter Spirit menang!",
+        this.t.logs.endAllFallenSpirits,
         spiritWinners.length > 0 ? "spirits" : "none"
       );
     }
@@ -1434,8 +1505,8 @@ export class GameEngine {
     if (candidates.length === 0) {
       const spiritWinners = this._getSpiritWinners();
       const reason = spiritWinners.length > 0
-        ? "Helikopter berangkat kosong — Winter Spirit menggagalkan evakuasi dan menang!"
-        : "Helikopter mendarat dan pergi kosong — tidak ada penyintas di Api Unggun!";
+        ? this.t.logs.endHeliEmptySpirits
+        : this.t.logs.endHeliEmptyNone;
       this.endGame(spiritWinners, reason, spiritWinners.length > 0 ? "spirits" : "none");
       return;
     }
@@ -1448,7 +1519,7 @@ export class GameEngine {
     });
 
     const winners = ranked.slice(0, seats).map(x => x.p);
-    this.endGame(winners, `Helikopter mengevakuasi ${winners.length} dari ${seats} kursi tersedia!`, "survivors");
+    this.endGame(winners, this.t.logs.endHeliRescued(winners.length, seats), "survivors");
   }
 
   endGame(winners, reason, winTeam = "none") {
@@ -1459,6 +1530,6 @@ export class GameEngine {
     this.state.winTeam = winTeam;
     this.state.endReason = reason;
     this.state.metrics.endedAt = new Date().toISOString();
-    this.log(`GAME OVER: ${reason}`, winners.length > 0 ? "good" : "danger");
+    this.log(this.t.logs.gameOverPrefix(reason), winners.length > 0 ? "good" : "danger");
   }
 }
